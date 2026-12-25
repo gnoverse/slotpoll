@@ -28,9 +28,10 @@ type Store struct {
 func Open(ctx context.Context, path string) (*Store, error) {
 	// Pragmas go in the DSN so that every pooled connection has them.
 	// Immediate transactions take the write lock first, so what a write method
-	// checks stays true until it commits.
+	// checks stays true until it commits. Temporary data stays in memory
+	// because the container's file system is read-only.
 	options := url.Values{
-		"_pragma": {"busy_timeout(5000)", "journal_mode(WAL)", "foreign_keys(1)"},
+		"_pragma": {"busy_timeout(5000)", "journal_mode(WAL)", "foreign_keys(1)", "temp_store(MEMORY)"},
 		"_txlock": {"immediate"},
 	}
 	dsn := url.URL{Scheme: "file", Opaque: (&url.URL{Path: path}).EscapedPath(), RawQuery: options.Encode()}
