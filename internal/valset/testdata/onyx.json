@@ -1,0 +1,329 @@
+{
+  "status": "operational",
+  "chain": "onyx-1",
+  "height": "2120553",
+  "time": "2026-12-25T20:11:23Z",
+  "network": {
+    "round": "0",
+    "step": "1",
+    "proposer": "gno-core-validator-1",
+    "catching_up": false
+  },
+  "validators": [
+    {
+      "name": "AviaOne",
+      "address": "g1q927wy6huea9h7mn287z5s9kwznq785gwpe9u8",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "ChainTools",
+      "address": "g1r9e239zxfdxwywyru8twpyh8dze5z0xh8kyt7s",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "BZE Community",
+      "address": "g1rfu5paz2dt3pz77de6wgpg9wtuhdtlhnv42fem",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "KalpaTech",
+      "address": "g1r3hst33nz5txj5rp3scvf4uzvcd2kylhyq8lxq",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "PRO Delegators",
+      "address": "g1re5g2h0mzwg8keladjvqu75l7ee8c0a6qc985v",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "KonsorTech",
+      "address": "g1yd75tc52xfm8zyllngzvul9cdum6med2par6h4",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "ruangnode",
+      "address": "g1y5h68kuhhytr4ftyysuhulu9q97cltujgwx3qu",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "VinjanInc",
+      "address": "g19qag5aam2nccmfka5gc0zsjqvmm82mqt5ru07z",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "gno-core-validator-1",
+      "address": "g19429enajcectdlhwulwza8x2h6mkygu0hpt6y4",
+      "voting_power": "1199",
+      "spof": true,
+      "missed_100": 0
+    },
+    {
+      "name": "Kromo127",
+      "address": "g1xnefvdwvvfcjfyay4dxn63mz5sfaasf4umx279",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "2NH",
+      "address": "g1xhnclaakglyge0p5d7dzz2h9trplqamas8numq",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "Conqueror",
+      "address": "g1x6lxs086qn56g2mav200hqs407zzthj6varjxd",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "Cogwheel",
+      "address": "g1ffdn2xnaz2uwx8evrnse9mudjpqdg32mf2sew6",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Inter Blockchain Services",
+      "address": "g1veqx5xm2ssx9dfvw6s89fg8nwaprxgx5l2wwkr",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "Perfect-nodes",
+      "address": "g1dqqsa7kps5kctwpylpmv7lfjsuvp2zayj5js5m",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "NomadValidator",
+      "address": "g1dkjn6mmn82gsyn34gpyrggr0w2rzu5a3xrfqkr",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "pi69",
+      "address": "g1w8et69cmqhqrdysvrr95jyw2wnvgmp8xzg8q5u",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "MictoNode",
+      "address": "g1w009t8gkaexhu0xwasq4rqgppgfkjrl5km5yp0",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Cumulo",
+      "address": "g10eq6sqcv5cx0h2xy4vgfng7mkupl8ylkflq90n",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Apollo",
+      "address": "g1sgu52u6hfffg9tyck7v3zgd27hhv2paf9rgamr",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Oneiric Stake",
+      "address": "g1svwt7l54jmg0dq0wkzr8u09mn5pp9yyx3kgsj9",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "HazenNetworkSolutions",
+      "address": "g1swe9uarlu2ssrhlmd5ykcz8xeta2nhd83d8kpl",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "ZeycaNode",
+      "address": "g1jr6p6zssknzefmq24esdzmhuku0qx3k0j5wr3k",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "StakeUp",
+      "address": "g1j246592ysshyufyqfvqv33cjer0m4r569d6wk5",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Sychonix",
+      "address": "g1jcgeg4eane7c36q5ldn3f5pe7yenqn47wsen0h",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "ESERCKR",
+      "address": "g1nht6zfm7j8ajmgd2ze86vsm7r96yrrdazf6m4l",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "TheGoodEscobar",
+      "address": "g159qmqn8mdnz4rsvycxh7xnw6h055kj976m2dyg",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Fluxen",
+      "address": "g15h062x0use9la62uk2g68emv5d7ty7m2r82t6l",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "GATA HUB",
+      "address": "g15e6xjjhnqyp3r0vdsg84kv5sewpp9alp5c9er2",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "VALIDARIOS",
+      "address": "g1k86n3hwdnfpffsam6hwsdxpk99x6lzn37n9ra5",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "UTSA",
+      "address": "g1k6zz4jup7cdl0r9xcv5eg8kcm4qtsk3h4vrxs5",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "testovich",
+      "address": "g1km5jl5q2a7exuhxrcur8t2uece7nyrg9s5spvj",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "CoreNode",
+      "address": "g1h445gkkp2e8z3y0ysz767zt0wqskm5agsz23ke",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "LuckyStar",
+      "address": "g1cvqszyqnjs7h5emr56qhquktmfhspy8auwhxqn",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "tanjira",
+      "address": "g1e8pkwrxd7ttthqymq0605l7xkjvj2cc6yfcqk9",
+      "voting_power": "30",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "zardozmonopoly",
+      "address": "g1ewfucetktjzr6p5tyuq8zw4x5cr7efl67ht8xg",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "HusoNode",
+      "address": "g1es7ey469gq4lr9nyvajtap4vevar3ma5wrw2qg",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "TeoViTeoVi",
+      "address": "g1ehzj00u39vugyrdpys73f9k6sul46vkvehd5yt",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "kgnodes",
+      "address": "g16nrl33yx9vvc9z0qg570jlfjtyr5apqcagys97",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "ValidatorSG",
+      "address": "g1mj39g0ngg2lkw82c359arvtxknwjxxalh0vh6j",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "Grand Valley",
+      "address": "g1a2c4jdr7rk08vr5hv7w282m4q62u7wz5fuv27s",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "ITRocket",
+      "address": "g1a5nsknqz603w8tq6us6pdhqq0yjs0k59hs9e0j",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "n1stake",
+      "address": "g1aarln997ln4ujq9ut0zm93wkqjql9xzfyss5j7",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "samourai-crew-1",
+      "address": "g17qhte6h4xl5pkax78v3mrwadg78yrwr0c556f3",
+      "voting_power": "167",
+      "spof": false,
+      "missed_100": 100
+    },
+    {
+      "name": "Santala-Research",
+      "address": "g175u88cs9ts5hnl542kke3zg6z9dtffutqn4lq3",
+      "voting_power": "4",
+      "spof": false,
+      "missed_100": 100
+    }
+  ]
+}

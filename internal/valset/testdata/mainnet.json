@@ -1,0 +1,133 @@
+{
+  "status": "operational",
+  "chain": "gnoland-1",
+  "height": "2533219",
+  "time": "2026-12-25T20:11:23Z",
+  "network": {
+    "round": "0",
+    "step": "6",
+    "proposer": "lurien",
+    "catching_up": false
+  },
+  "validators": [
+    {
+      "name": "Cumulo",
+      "address": "g1rcl38epnygyxvq2ey068uxdcnptqmzk2wnmvx8",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "PRO Delegators",
+      "address": "g1re5g2h0mzwg8keladjvqu75l7ee8c0a6qc985v",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "lurien",
+      "address": "g180gwv8tjclsqqj6hlgm7gmmrzl6l69xfg3r88p",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "moul",
+      "address": "g1g0yrmdhney8pcaf9rfut4604equz604pszdsyt",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "MictoNode",
+      "address": "g1d8zrfvtfh60r4gpsp0qqksught5p3nuhssdx6e",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Cogwheel",
+      "address": "g1d8yk4e5y30499z72h87cdm3qexqqkvezmlwtdh",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "ruangnode",
+      "address": "g1wtpwy6xqzv6nm3n4dvql5g4kg5wsxe5x0mf68n",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "UTSA",
+      "address": "g10c73l4huuv6mg50kj6vgcrjre03qq357qyd7ct",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "samourai-crew-validator-1",
+      "address": "g15t7f9q6km3ldt885duwl8xu5dncs98528amk4f",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "tanjira",
+      "address": "g15vs6ghwtz80wa044te8lyqr4scjsxvpfyll8p2",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "AviaOne",
+      "address": "g1kjl5lu2uljft4nh8w6vqjggcnl63fkvuguqy0k",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "onbloc-validator-1",
+      "address": "g1hqhetnnz0raw5hps6yxexl7q09a6f8w3anlptt",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "Mithrandir",
+      "address": "g1h97x8geqqwhh0prepcwrqskcd35g6gy5s39eny",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "VinjanInc",
+      "address": "g16fy3y5afqfs6v4tana4sjzv3v6ahkvft2dast3",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "HazenNetworkSolutions",
+      "address": "g1m8g9l55w0hz6c8r7wwlda78u25h5rh6yupju46",
+      "voting_power": "20",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "gno-core-validator-1",
+      "address": "g1mmgvcssjw6x4fzphupfg6mtxqt36v000c5rf2a",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    },
+    {
+      "name": "berty-val-01",
+      "address": "g1l983yy3kpmapyzcfy53y5charfxupa5czjalea",
+      "voting_power": "60",
+      "spof": false,
+      "missed_100": 0
+    }
+  ]
+}
