@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"slotpoll/internal/poll"
 )
@@ -105,6 +106,9 @@ func CheckCustom(vals []poll.Validator) error {
 		moniker := strings.TrimSpace(v.Moniker)
 		if moniker == "" {
 			return errors.New("a validator has no name")
+		}
+		if utf8.RuneCountInString(moniker) > poll.MaxName {
+			return fmt.Errorf("the validator name %q is longer than %d characters", moniker, poll.MaxName)
 		}
 		if seen[strings.ToLower(moniker)] {
 			return fmt.Errorf("two validators are named %q", moniker)

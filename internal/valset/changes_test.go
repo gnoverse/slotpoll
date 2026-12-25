@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"slotpoll/internal/poll"
@@ -120,6 +121,10 @@ func TestCheckCustom(t *testing.T) {
 		{"most validators", custom(poll.MaxValidators), true},
 		{"lowest power", []poll.Validator{val("", "alice", 1)}, true},
 		{"highest power", []poll.Validator{val("", "alice", poll.MaxPower)}, true},
+		{"longest moniker", []poll.Validator{val("", strings.Repeat("a", poll.MaxName), 10)}, true},
+		{"longest moniker, multi-byte", []poll.Validator{val("", strings.Repeat("é", poll.MaxName), 10)}, true},
+		{"longest moniker, padded", []poll.Validator{val("", " "+strings.Repeat("a", poll.MaxName)+" ", 10)}, true},
+		{"moniker too long", []poll.Validator{val("", strings.Repeat("a", poll.MaxName+1), 10)}, false},
 		{"no validator", nil, false},
 		{"blank moniker", []poll.Validator{val("", "  ", 10)}, false},
 		{"same moniker", []poll.Validator{val("", "Alice", 10), val("", "alice ", 10)}, false},
