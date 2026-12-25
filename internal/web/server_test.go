@@ -48,6 +48,7 @@ func (l *logBuffer) String() string {
 type testApp struct {
 	store    *store.Store
 	url      string
+	source   string // address of the server playing gnockpit
 	log      *logBuffer
 	gnockpit map[poll.Network]string // the body served for each network; empty for an error
 }
@@ -76,6 +77,7 @@ func newTestApp(t *testing.T) *testApp {
 		_, _ = io.WriteString(w, body)
 	}))
 	t.Cleanup(source.Close)
+	app.source = source.URL
 	server := httptest.NewUnstartedServer(nil)
 	app.url = "http://" + server.Listener.Addr().String()
 	server.Config.Handler = New(Config{

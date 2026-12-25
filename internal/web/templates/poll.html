@@ -13,7 +13,7 @@
 {{if .Closed}}<p class="notice">This poll is closed. Answers can no longer change.</p>{{end}}
 {{with .Form}}{{if and .Saved .Gone}}<p class="problem">{{.Gone}} is no longer in the valset. Your answer does not count until you pick another validator.</p>{{end}}
 <section class="you" aria-label="Your answer">
-<form id="answer" method="post" action="/p/{{$.Data.ID}}/answer" autocomplete="off"{{if .Unsaved}} data-unsaved{{end}}></form>
+<form id="answer" method="post" action="/p/{{$.Data.ID}}/answer" autocomplete="off"{{if .Unsaved}} data-unsaved{{end}} hidden></form>
 <input type="hidden" form="answer" name="token" value="{{.Token}}">
 <input type="hidden" form="answer" name="seen" value="{{.Seen}}">
 <label class="field">Your name<input type="text" form="answer" name="name" value="{{.Name}}" maxlength="60" size="14" required></label>
