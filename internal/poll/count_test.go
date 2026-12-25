@@ -92,6 +92,32 @@ func TestCountSlot(t *testing.T) {
 	}
 }
 
+func TestCountSlotCountsAValidatorOnce(t *testing.T) {
+	t.Parallel()
+	const slot, other = 7, 8
+	p := poll.Poll{
+		Validators: []poll.Validator{
+			validator(1, "a", 60, true),
+			validator(2, "b", 40, true),
+		},
+		Answers: []poll.Answer{
+			answer(1, 1, "first", other),
+			answer(2, 1, "second", slot),
+			answer(3, 1, "third", slot),
+			answer(4, 1, "fourth", other),
+		},
+	}
+
+	got := p.CountSlot(slot)
+
+	if got.Yes != 60 || got.Total != 100 {
+		t.Errorf("CountSlot(%d) = %d/%d, want 60/100", slot, got.Yes, got.Total)
+	}
+	if names := monikers(got.Voters); !slices.Equal(names, []string{"a"}) {
+		t.Errorf("CountSlot(%d).Voters = %v, want [a]", slot, names)
+	}
+}
+
 func TestCountSlotOrdersVoters(t *testing.T) {
 	t.Parallel()
 	p := poll.Poll{
