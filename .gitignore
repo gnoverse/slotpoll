@@ -1,0 +1,5 @@
+/slotpoll
+*.db
+*.db-*
+.superpowers/
+.playwright-mcp/
