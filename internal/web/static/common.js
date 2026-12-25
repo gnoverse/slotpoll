@@ -1,4 +1,4 @@
-// Behaviour every page shares: the viewer's timezone and copy buttons.
+// Behaviour every page shares: the viewer's timezone, notices and copy buttons.
 'use strict'
 
 const zoneMenu = document.getElementById('tz')
@@ -28,6 +28,9 @@ if (zoneMenu) {
     if (useZone(zoneMenu.value)) location.reload()
   })
 }
+
+// A notice is about what was just done: reloading does not repeat it.
+if (!reloading && location.search) history.replaceState(null, '', location.pathname + location.hash)
 
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-copy]')

@@ -21,9 +21,6 @@ function openPrivateLink() {
 openPrivateLink()
 addEventListener('hashchange', openPrivateLink)
 
-// A notice is about what was just done: reloading does not repeat it.
-if (!reloading && location.search) history.replaceState(null, '', location.pathname + location.hash)
-
 // ---- Answer form
 
 const answer = document.getElementById('answer')

@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/mxschmitt/playwright-go"
 
 	"slotpoll/internal/poll"
@@ -363,4 +365,178 @@ func TestBrowserEditLink(t *testing.T) {
 			b.wantValue("[name=name]", "Bo")
 		})
 	}
+}
+
+// ---- Admin
+
+// pickDay turns on a day of next month in the calendar, which must show it.
+func (b *tab) pickDay(day int) time.Time {
+	b.t.Helper()
+	now := time.Now()
+	at := time.Date(now.Year(), now.Month()+1, day, 0, 0, 0, 0, time.UTC)
+	b.click(fmt.Sprintf("#calendar [data-day='%s']", at.Format(time.DateOnly)))
+	return at
+}
+
+func (b *tab) addTime(clock string) {
+	b.t.Helper()
+	b.fill("#time", clock)
+	b.click("#add-time")
+}
+
+// savedPoll returns the poll whose manage page is shown.
+func (b *tab) savedPoll(app *testApp) poll.Poll {
+	b.t.Helper()
+	b.must(expect.Page(b.Page).ToHaveURL(regexp.MustCompile(`/admin/polls/[a-z0-9]{26}$`)))
+	return app.poll(b.t, b.URL()[strings.LastIndex(b.URL(), "/")+1:])
+}
+
+func TestBrowserSlotPicker(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	b := app.openBrowser(t, playwright.BrowserNewContextOptions{TimezoneId: playwright.String("Europe/Paris")})
+	b.visit("/admin/new")
+	b.fill("[name=title]", "Picked")
+	b.choose("[name=zone]", "Europe/Paris")
+	b.click("#next")
+	first, second := b.pickDay(10), b.pickDay(11)
+	b.addTime("14:00")
+	b.addTime("16:00")
+	b.wantText("#slots h3", "4 slots in this poll")
+	b.wantText("#slots", "14:00 Paris")
+	b.screenshot("new-poll")
+
+	b.click("#slots [data-drop] >> nth=0")
+	b.wantText("#slots h3", "3 slots in this poll")
+	b.pickDay(10)
+	b.wantText("#slots h3", "2 slots in this poll")
+	b.pickDay(10)
+	b.wantText("#slots h3", "4 slots in this poll")
+	b.click("#slots [data-drop] >> nth=3")
+	b.wantText("#slots h3", "3 slots in this poll")
+	b.addTime("18:00")
+	b.wantText("#slots h3", "5 slots in this poll")
+	b.click("#times [data-time='18:00']")
+	b.wantText("#slots h3", "3 slots in this poll")
+	b.click("text=Create poll")
+
+	var want []time.Time
+	for _, s := range []struct {
+		day   time.Time
+		clock string
+	}{{first, "14:00"}, {first, "16:00"}, {second, "14:00"}} {
+		at, err := wallClock(s.day.Format(time.DateOnly), s.clock, zone(t, "Europe/Paris"))
+		b.must(err)
+		want = append(want, at)
+	}
+	var got []time.Time
+	for _, s := range b.savedPoll(app).Slots {
+		got = append(got, s.At)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("stored slots (-want +got):\n%s", diff)
+	}
+
+	b.click("text=Edit poll")
+	b.click("#slots [data-drop] >> nth=0")
+	b.wantText("#slots h3", "2 slots in this poll")
+	b.click("text=Save changes")
+	b.wantText(".notice", "The poll is updated")
+	if n := len(b.savedPoll(app).Slots); n != 2 {
+		t.Errorf("%d slots after editing, want 2", n)
+	}
+}
+
+func TestBrowserCustomValset(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	b := app.openBrowser(t, playwright.BrowserNewContextOptions{Viewport: &playwright.Size{Width: 390, Height: 844}})
+	b.visit("/admin/new")
+	b.fill("[name=title]", "Rehearsal")
+	b.click(".seg label:has([value=custom])")
+	b.fill("[name=moniker]", "alice")
+	b.fill("[name=power]", "40")
+	for i, name := range []string{"bob", "carol"} {
+		b.click("#add-row")
+		b.fill(fmt.Sprintf("[name=moniker] >> nth=%d", i+1), name)
+		b.fill(fmt.Sprintf("[name=power] >> nth=%d", i+1), "20")
+	}
+	b.click("[data-remove-row] >> nth=1")
+	b.wantCount("#rows .line", 2)
+	b.click("#next")
+	b.pickDay(10)
+	b.addTime("14:00")
+	b.wantText("#slots h3", "1 slot in this poll")
+	b.isTrue("page does not scroll sideways", `document.documentElement.scrollWidth <= innerWidth`)
+	b.screenshot("custom-narrow")
+	b.click("text=Create poll")
+	if got := fmt.Sprint(monikers(b.savedPoll(app))); got != "[alice 40 carol 20]" {
+		t.Errorf("valset = %s", got)
+	}
+}
+
+func TestBrowserMainPath(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	admin := app.openBrowser(t, playwright.BrowserNewContextOptions{})
+	admin.visit("/admin")
+	admin.click("text=New poll")
+	admin.fill("[name=title]", "Mainnet upgrade")
+	admin.fill("[name=password]", "right")
+	admin.click("#next")
+	admin.pickDay(12)
+	admin.addTime("14:00")
+	admin.addTime("16:00")
+	admin.wantText("#slots h3", "2 slots in this poll")
+	admin.click("text=Create poll")
+	p := admin.savedPoll(app)
+	link, err := admin.Locator("#poll-link").InputValue()
+	admin.must(err)
+
+	operator := app.openBrowser(t, playwright.BrowserNewContextOptions{})
+	operator.visit(strings.TrimPrefix(link, app.url))
+	operator.fill("[name=password]", "right")
+	operator.click("text=Open the poll")
+	operator.answerAs("Kai", "UTSA", p.Slots[0].ID)
+	_, err = operator.Reload()
+	operator.must(err)
+	operator.wantValue("[name=name]", "Kai")
+	operator.answerAs("Kai", "UTSA", p.Slots[1].ID)
+	private, err := operator.Locator("#private-link").InputValue()
+	operator.must(err)
+
+	phone := app.openBrowser(t, playwright.BrowserNewContextOptions{Viewport: &playwright.Size{Width: 390, Height: 844}})
+	phone.visit(strings.TrimPrefix(private, app.url))
+	phone.fill("[name=password]", "right")
+	phone.click("text=Open the poll")
+	phone.wantValue("[name=name]", "Kai")
+	phone.answerAs("Kai", "UTSA", p.Slots[0].ID) // switches it back to No
+	if a := app.poll(t, p.ID).Answers; len(a) != 1 || len(a[0].Yes) != 1 || !a[0].Yes[p.Slots[1].ID] {
+		t.Errorf("answers = %+v, want one with a Yes for the second slot", a)
+	}
+
+	app.changeMainnet(t, func(vals []map[string]any) []map[string]any {
+		for _, v := range vals {
+			if v["name"] == "UTSA" {
+				v["voting_power"] = "60"
+			}
+		}
+		return vals
+	})
+	admin.click("text=Check for changes")
+	admin.wantText(".diff", "UTSA, from 20 to 60")
+	admin.screenshot("manage")
+	admin.click("text=Update valset")
+	admin.wantText(".notice", "The valset is updated")
+	admin.click("text=Close poll")
+	admin.wantText(".notice", "The poll is closed")
+
+	_, err = operator.Reload()
+	operator.must(err)
+	operator.wantText("main", "This poll is closed")
+	operator.wantText(fmt.Sprintf("#slot-%d .count", p.Slots[1].ID), "60/660 (9.1%)")
+	operator.wantCount("#answer", 0)
+	admin.visit("/admin")
+	admin.wantText("table", "1 of 17")
+	admin.screenshot("polls")
 }

@@ -1,0 +1,18 @@
+{{define "admin-scripts"}}<script src="{{asset "admin.js"}}" defer></script>{{end}}
+
+{{define "messages"}}{{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}{{end}}
+
+{{define "custom-row"}}<div class="line"><input type="hidden" name="validator" value="{{.ID}}"><input type="text" name="moniker" value="{{.Moniker}}" maxlength="60" aria-label="Moniker" placeholder="Moniker"><input type="text" name="power" value="{{.Power}}" inputmode="numeric" aria-label="Voting power" placeholder="Voting power"><button type="button" class="x" data-remove-row aria-label="Remove this validator">×</button></div>{{end}}
+
+{{define "custom-valset"}}<div class="custom">
+<div id="rows">{{range .}}{{template "custom-row" .}}{{else}}{{template "custom-row" blankRow}}{{end}}</div>
+<template id="blank-row">{{template "custom-row" blankRow}}</template>
+<div><button type="button" class="btn" id="add-row">Add validator</button></div>
+</div>{{end}}
+
+{{define "slots"}}<h3>{{.Count}} slot{{if ne .Count 1}}s{{end}} in this poll</h3>
+{{range .Problems}}<p class="problem" role="alert">{{.}}</p>{{end}}
+{{range .Days}}<p class="soft day">{{.Label}}</p>
+<ul class="chips">{{range .Slots}}<li>{{.Time.UTC}} UTC{{if .Time.Local}} <small>{{.Time.Local}}</small>{{end}}<button type="button" class="x" data-drop="{{.Drop}}" aria-label="Remove {{.Time}}">×</button></li>{{end}}</ul>
+{{end}}{{end}}

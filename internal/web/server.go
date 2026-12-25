@@ -58,6 +58,20 @@ func New(cfg Config) http.Handler {
 
 	admin := http.NewServeMux()
 	admin.HandleFunc("/", s.notFound)
+	admin.HandleFunc("GET /admin", s.listPolls)
+	admin.HandleFunc("GET /admin/new", s.newPoll)
+	admin.HandleFunc("POST /admin/polls", s.createPoll)
+	admin.HandleFunc("POST /admin/slots", s.listSlots)
+	admin.HandleFunc("GET /admin/polls/{poll}", s.managePoll)
+	admin.HandleFunc("GET /admin/polls/{poll}/edit", s.editPoll)
+	admin.HandleFunc("POST /admin/polls/{poll}/edit", s.saveDetails)
+	admin.HandleFunc("POST /admin/polls/{poll}/password", s.changePassword)
+	admin.HandleFunc("POST /admin/polls/{poll}/closed", s.changeClosed)
+	admin.HandleFunc("POST /admin/polls/{poll}/delete", s.deletePoll)
+	admin.HandleFunc("POST /admin/polls/{poll}/valset/check", s.checkValset)
+	admin.HandleFunc("POST /admin/polls/{poll}/valset", s.updateValset)
+	admin.HandleFunc("POST /admin/polls/{poll}/answers/{answer}/link", s.renewLink)
+	admin.HandleFunc("POST /admin/polls/{poll}/answers/{answer}/delete", s.deleteAnyAnswer)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.notFound)
@@ -133,15 +147,16 @@ func cacheForever(next http.Handler) http.Handler {
 
 // ---- Pages
 
-// parsePages returns the page templates by name, each with the layout.
+// parsePages returns the page templates by name, each with the shared ones.
 func parsePages() map[string]*template.Template {
 	version := staticVersion()
 	base := template.Must(template.New("").Funcs(template.FuncMap{
-		"asset": func(name string) string { return "/static/" + name + "?v=" + version },
-	}).ParseFS(files, "templates/layout.html"))
+		"asset":    func(name string) string { return "/static/" + name + "?v=" + version },
+		"blankRow": func() customRow { return customRow{} },
+	}).ParseFS(files, "templates/shared/*.html"))
 	pages := map[string]*template.Template{}
 	for _, entry := range must(fs.ReadDir(files, "templates")) {
-		if name := entry.Name(); name != "layout.html" {
+		if name := entry.Name(); !entry.IsDir() {
 			pages[name] = template.Must(must(base.Clone()).ParseFS(files, "templates/"+name))
 		}
 	}
@@ -165,14 +180,18 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// render writes a page, or the error page if its template fails.
+// render writes a page.
 func (s *server) render(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
-	var body bytes.Buffer
-	view := struct {
+	s.renderPart(w, r, status, name, "layout", struct {
 		Zone string
 		Data any
-	}{viewerZone(r).String(), data}
-	if err := s.pages[name].ExecuteTemplate(&body, "layout", view); err != nil {
+	}{viewerZone(r).String(), data})
+}
+
+// renderPart writes one template of a page.
+func (s *server) renderPart(w http.ResponseWriter, r *http.Request, status int, name, part string, data any) {
+	var body bytes.Buffer
+	if err := s.pages[name].ExecuteTemplate(&body, part, data); err != nil {
 		s.Log.ErrorContext(r.Context(), "render", "page", name, "error", err)
 		http.Error(w, "Something went wrong. Try again.", http.StatusInternalServerError)
 		return

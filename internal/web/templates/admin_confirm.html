@@ -1,0 +1,11 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "main"}}{{with .Data}}<main class="narrow">
+<h1>{{.Title}}</h1>
+<p>{{.Text}}</p>
+{{if .Lines}}<ul>{{range .Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<form class="row" method="post" action="{{.Action}}">
+{{range $name, $values := .Fields}}{{range $values}}<input type="hidden" name="{{$name}}" value="{{.}}">{{end}}{{end}}
+<button class="btn main">{{.Button}}</button>
+<a class="btn" href="{{.Back}}">Cancel</a>
+</form>
+</main>{{end}}{{end}}

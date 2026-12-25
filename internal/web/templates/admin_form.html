@@ -1,0 +1,37 @@
+{{define "title"}}{{if .ID}}Edit poll{{else}}New poll{{end}}{{end}}
+{{define "scripts"}}{{template "admin-scripts"}}{{end}}
+{{define "main"}}<main class="admin">
+{{$zone := .Zone}}{{with .Data}}<header class="top"><h1>{{if .ID}}Edit poll{{else}}New poll{{end}}</h1>{{template "timezone" $zone}}</header>
+{{range .Problems}}<p class="problem" role="alert">{{.}}</p>{{end}}
+<form method="post" action="{{if .ID}}/admin/polls/{{.ID}}/edit{{else}}/admin/polls{{end}}" autocomplete="off">
+<section class="part"><label class="field">Title<input type="text" name="title" value="{{.Title}}" maxlength="120" required></label></section>
+{{if not .ID}}<section class="part" id="valset">
+<h2>Valset</h2>
+<p class="soft">You can update it later if validators or voting power change.</p>
+<div class="seg" role="radiogroup" aria-label="Valset">{{$chosen := .Network}}{{range .Networks}}<label><input type="radio" name="network" value="{{.Network}}"{{if eq .Network $chosen}} checked{{end}}><span>{{.Label}}</span></label>{{end}}<label><input type="radio" name="network" value="custom"{{if eq "custom" (print .Network)}} checked{{end}}><span>Custom</span></label></div>
+{{range .Networks}}<p class="info {{.Network}}">{{.Info}} <span class="small">Read from gnockpit.</span></p>{{end}}
+<div class="info custom-set">{{template "custom-valset" .Rows}}</div>
+</section>
+<section class="part">
+<h2>Password</h2>
+<p class="soft">Operators type it once to open the poll. Leave it empty for no password.</p>
+<label class="field">Password<input type="text" name="password" value="{{.Password}}" placeholder="No password"></label>
+</section>{{end}}
+<section class="part">
+<h2>Time slots</h2>
+<p class="soft">Pick the days, then the times. Every time applies to every day; remove the ones you don't want below.{{if .ID}} A new slot is No for everyone who already answered.{{end}}</p>
+<div class="pick" id="picker">
+<div><div class="month"><button type="button" class="x" id="previous" aria-label="Previous month">‹</button><span id="month" aria-live="polite"></span><button type="button" class="x" id="next" aria-label="Next month">›</button></div><div class="cal" id="calendar"></div></div>
+<div>
+<label class="field">Enter times in<select name="zone">{{$typed := .Picker.Zone}}{{range .Zones}}<option value="{{.}}"{{if eq . $typed}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<div class="row add"><label class="field">Time<input type="time" id="time" value="14:00"></label><button type="button" class="btn" id="add-time">Add time</button></div>
+<ul class="chips" id="times"></ul>
+</div>
+<div id="picked" hidden>{{with .Picker}}{{range .Days}}<input type="hidden" name="day" value="{{.}}">{{end}}{{range .Times}}<input type="hidden" name="time" value="{{.}}">{{end}}{{range .Keep}}<input type="hidden" name="keep" value="{{.}}">{{end}}{{range .Drop}}<input type="hidden" name="drop" value="{{.}}">{{end}}{{end}}</div>
+</div>
+<div class="result" id="slots">{{template "slots" .List}}</div>
+</section>
+<button class="btn main">{{if .ID}}Save changes{{else}}Create poll{{end}}</button>
+<a class="link" href="/admin{{if .ID}}/polls/{{.ID}}{{end}}">Cancel</a>
+</form>{{end}}
+</main>{{end}}

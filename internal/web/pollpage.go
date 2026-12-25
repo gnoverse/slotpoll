@@ -181,12 +181,22 @@ func (page pollPage) newRow(p poll.Poll, v poll.Validator, name validatorName) v
 	return row
 }
 
-// notices are the messages a redirect can ask the poll page to show.
+// notices are the messages a redirect can ask a page to show.
 var notices = map[string]string{
 	"saved":   "Your answer is saved.",
 	"deleted": "Your answer is deleted.",
 	"changed": "The slots changed while you were answering. Check your answer.",
 	"badlink": "This private link no longer works. Ask the organiser for a new one.",
+
+	"created":     "The poll is created. Send its link to the operators.",
+	"updated":     "The poll is updated.",
+	"valset":      "The valset is updated.",
+	"password":    "The password is changed. Everyone has to type the new one.",
+	"no-password": "The password is removed.",
+	"closed":      "The poll is closed.",
+	"open":        "The poll is open.",
+	"answer-gone": "The answer is deleted.",
+	"poll-gone":   "The poll is deleted.",
 }
 
 // ---- Handlers

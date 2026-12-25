@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"errors"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
@@ -248,7 +249,8 @@ func wantStatus(t *testing.T, r response, want int) {
 func wantText(t *testing.T, r response, texts ...string) {
 	t.Helper()
 	for _, text := range texts {
-		if !strings.Contains(r.body, text) {
+		// Pages escape apostrophes and quotes.
+		if !strings.Contains(r.body, text) && !strings.Contains(html.UnescapeString(r.body), text) {
 			t.Errorf("%s: page lacks %q", r.Request.URL.Path, text)
 		}
 	}

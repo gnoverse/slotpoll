@@ -1,0 +1,10 @@
+{{define "title"}}Polls{{end}}
+{{define "main"}}<main class="admin">
+<header class="top"><h1>Polls</h1><div class="row">{{template "timezone" .Zone}}<a class="btn main" href="/admin/new">New poll</a></div></header>
+{{with .Data}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+<section class="part wide">{{if .Polls}}<table>
+<thead><tr><th>Poll</th><th>Valset</th><th>Validators who answered</th><th>Slots with enough power</th><th>Status</th></tr></thead>
+<tbody>{{range .Polls}}<tr><td><a href="/admin/polls/{{.ID}}">{{.Title}}</a></td><td>{{.Network}}</td><td>{{.Answered}} of {{.Validators}}</td><td>{{.Enough}} of {{.Slots}}</td><td>{{if .Closed}}Closed{{else}}<span class="open">Open</span>{{end}}</td></tr>
+{{end}}</tbody>
+</table>{{else}}<p>No poll yet. Create one, then send its link to the validator operators.</p>{{end}}</section>{{end}}
+</main>{{end}}

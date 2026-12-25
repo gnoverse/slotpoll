@@ -1,0 +1,51 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "scripts"}}{{template "admin-scripts"}}{{end}}
+{{define "main"}}<main class="admin">
+{{$zone := .Zone}}{{with .Data}}{{$path := print "/admin/polls/" .ID}}<p class="crumb"><a href="/admin">All polls</a></p>
+<header class="top"><h1>{{.Title}}</h1>{{template "timezone" $zone}}</header>
+{{template "messages" .}}
+{{with .NewLink}}<section class="part fresh">
+<h2>New private link for {{.Name}}</h2>
+<p class="soft">Send it to them only. It is shown once, and the old one has stopped working.</p>
+<div class="row"><label class="field grow">Private link<input type="text" id="new-link" readonly value="{{.Link}}"></label><button type="button" class="btn" data-copy="new-link">Copy link</button></div>
+</section>{{end}}
+<section class="part">
+<h2>Link for operators</h2>
+<div class="row"><label class="field grow">Poll link<input type="text" id="poll-link" readonly value="{{.Link}}"></label>
+<button type="button" class="btn" data-copy="poll-link">Copy link</button>
+<a class="btn" href="/p/{{.ID}}">Open</a>
+<form method="post" action="{{$path}}/closed"><input type="hidden" name="closed" value="{{if .Closed}}no{{else}}yes{{end}}"><button class="btn">{{if .Closed}}Reopen poll{{else}}Close poll{{end}}</button></form></div>
+<p class="soft after">{{if .Closed}}The poll is closed: its results stay visible and answers cannot change.{{else}}Closing keeps the results visible and stops new answers and edits. You can reopen it.{{end}}</p>
+</section>
+<section class="part">
+<h2>Valset</h2>
+<p class="soft">{{.Network}}, {{.Valset}} Last updated {{.ValsetAt}}.</p>
+{{if eq .Network "Custom"}}<form method="post" action="{{$path}}/valset" autocomplete="off">{{template "custom-valset" .Rows}}<button class="btn main after">Update valset</button></form>
+{{else if .Diff}}<div class="diff">
+<h3>{{.Network}} has changed since the last update</h3>
+<div class="wide"><table><tbody>{{range .Diff.Lines}}<tr><td>{{.Label}}</td><td>{{.Text}}</td></tr>{{end}}</tbody></table></div>
+<form class="row" method="post" action="{{$path}}/valset"><input type="hidden" name="fingerprint" value="{{.Diff.Fingerprint}}"><button class="btn main">Update valset</button><a class="btn" href="{{$path}}">Keep current valset</a></form>
+</div>
+{{else}}<form method="post" action="{{$path}}/valset/check"><button class="btn">Check for changes</button></form>{{end}}
+</section>
+<section class="part">
+<h2>Answers</h2>
+{{if .Answers}}<p class="soft">If someone loses their private link, give them a new one. The old one stops working.</p>
+<div class="wide"><table>
+<thead><tr><th>Operator</th><th>Validator</th><th>Last change</th><th><span class="sr">Actions</span></th></tr></thead>
+<tbody>{{range .Answers}}<tr><td>{{.Name}}</td><td>{{.Validator}}{{if not .Counted}} <span class="small">Not counted: no longer in the valset</span>{{end}}</td><td>{{.At}}</td>
+<td class="actions"><form method="post" action="{{$path}}/answers/{{.ID}}/link"><button class="link">New private link</button></form> <form method="post" action="{{$path}}/answers/{{.ID}}/delete"><button class="link">Delete</button></form></td></tr>
+{{end}}</tbody></table></div>{{else}}<p class="soft after">Nobody has answered yet.</p>{{end}}
+</section>
+<section class="part">
+<h2>Password</h2>
+<p class="soft">{{if .HasPassword}}The poll has a password. Changing it asks everyone for the new one.{{else}}The poll has no password: anyone with its link can open it.{{end}}</p>
+<div class="row"><form class="row" method="post" action="{{$path}}/password" autocomplete="off"><label class="field">New password<input type="text" name="password" required></label><button class="btn">{{if .HasPassword}}Change password{{else}}Set password{{end}}</button></form>
+{{if .HasPassword}}<form method="post" action="{{$path}}/password"><input type="hidden" name="remove" value="yes"><button class="btn">Remove password</button></form>{{end}}</div>
+</section>
+<section class="part">
+<h2>Title and slots</h2>
+<p class="soft">Removing a slot deletes its answers, after a confirmation.</p>
+<div class="row"><a class="btn" href="{{$path}}/edit">Edit poll</a><form method="post" action="{{$path}}/delete"><button class="btn">Delete poll</button></form></div>
+</section>{{end}}
+</main>{{end}}
