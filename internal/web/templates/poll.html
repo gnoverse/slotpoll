@@ -1,0 +1,61 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "scripts"}}<script src="{{asset "poll.js"}}" defer></script>{{end}}
+{{define "main"}}{{$zone := .Zone}}{{with .Data}}<main>
+<header class="top">
+<div>
+<h1>{{.Title}}</h1>
+<p class="soft">An upgrade needs more than 2/3 of voting power: at least {{.Need}} of {{.Total}}.</p>
+</div>
+{{template "timezone" $zone}}
+</header>
+{{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>{{end}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Closed}}<p class="notice">This poll is closed. Answers can no longer change.</p>{{end}}
+{{with .Form}}{{if and .Saved .Gone}}<p class="problem">{{.Gone}} is no longer in the valset. Your answer does not count until you pick another validator.</p>{{end}}
+<section class="you" aria-label="Your answer">
+<form id="answer" method="post" action="/p/{{$.Data.ID}}/answer" autocomplete="off"{{if .Unsaved}} data-unsaved{{end}}></form>
+<input type="hidden" form="answer" name="token" value="{{.Token}}">
+<input type="hidden" form="answer" name="seen" value="{{.Seen}}">
+<label class="field">Your name<input type="text" form="answer" name="name" value="{{.Name}}" maxlength="60" size="14" required></label>
+<label class="field">Validator you operate<select form="answer" name="validator" required>
+{{if not .HasChoice}}<option value="" selected>Choose</option>{{end}}
+{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>
+{{end}}</select></label>
+<p class="note small">Every slot is No until you switch it to Yes. <strong id="unsaved" role="status"></strong></p>
+{{if .Saved}}<form id="delete" method="post" action="/p/{{$.Data.ID}}/answer/delete"><input type="hidden" name="token" value="{{.Token}}"><button class="link">Delete my answer</button></form>{{end}}
+<button class="btn main" form="answer">Save my answer</button>
+{{if .Link}}<div class="private">
+<label class="field">Your private link<input type="text" id="private-link" readonly value="{{.Link}}"></label>
+<button type="button" class="btn" data-copy="private-link">Copy link</button>
+<p class="note small">Use it to edit your answer from another device. Anyone who has it can edit your answer.</p>
+</div>{{end}}
+</section>{{end}}
+<form id="edit-link" method="post" action="/p/{{.ID}}/edit-link" hidden><input type="hidden" name="token"></form>
+<div class="passing">
+{{if .Enough}}<p>{{.Enough}} of {{len .Slots}} slots {{if eq .Enough 1}}has{{else}}have{{end}} enough voting power{{if gt .Enough (len .Strongest)}}. The strongest {{len .Strongest}}{{end}}:</p>
+{{range .Strongest}}<a href="#slot-{{.ID}}">{{.Time}}</a>
+{{end}}{{else}}<p>No slot has enough voting power yet.</p>{{end}}
+</div>
+<div class="grid" id="grid" tabindex="0" role="region" aria-label="Answers">
+<table>
+<colgroup><col class="name"><col class="power"><col class="slot" span="{{len .Slots}}"></colgroup>
+<thead>
+<tr class="days"><td class="pin1"></td><td class="pin2"></td>{{range .Days}}<th colspan="{{.Slots}}" scope="colgroup" class="first"><span>{{.Label}}</span></th>{{end}}</tr>
+<tr class="heads"><th class="pin1" scope="col">Validator</th><th class="pin2" scope="col">Voting power</th>
+{{range .Slots}}<th id="slot-{{.ID}}" scope="col" class="{{if .Enough}}enough{{end}}{{if .FirstOfDay}} first{{end}}">
+<div class="time">{{.Time.UTC}} UTC</div><div class="small">{{.Time.Local}}</div>
+<svg class="bar" viewBox="0 0 {{.Available.Total}} 22" preserveAspectRatio="none" aria-hidden="true"><rect class="empty" y="4" width="{{.Available.Total}}" height="14"/>{{$all := .Available}}{{range .Segments}}<rect class="part" x="{{.From}}" y="4" width="{{.Power}}" height="14"><title>{{.Label}}</title></rect>{{if .Separated}}<rect class="gap" x="{{.EndLess ($all.Of 1 112)}}" y="4" width="{{$all.Of 1 112}}" height="14"/>{{end}}{{end}}<rect class="mark" x="{{.Available.Of 2 3}}" width="{{.Available.Of 1 56}}" height="22"/></svg>
+<div class="count">{{.Available.Power}}/{{.Available.Total}} ({{.Available.Percent}})</div>{{if .Enough}}<span class="sr">Enough voting power</span>{{end}}</th>
+{{end}}</tr>
+{{if .Form}}<tr class="mine"><th class="pin1" scope="row">Your answer</th><td class="pin2"></td>
+{{range .Slots}}<td{{if .FirstOfDay}} class="first"{{end}}><label class="switch"><input type="checkbox" form="answer" name="slot" value="{{.ID}}" aria-label="{{.Time}}"{{if .Yes}} checked{{end}}><span aria-hidden="true"></span></label></td>
+{{end}}</tr>{{end}}
+</thead>
+<tbody>
+{{range .Rows}}{{$row := .}}{{$many := gt (len .Operators) 1}}<tr class="validator{{if not .Operators}} silent{{end}}" data-moniker="{{.Moniker}}"><th class="pin1" scope="row"><div class="who">{{if $many}}<button type="button" class="more" data-operators="{{.ID}}" aria-expanded="false" aria-label="Operators of {{.Moniker}}">+</button>{{end}}<div>{{.Moniker}}{{if .Address}} <span class="small">{{.Address}}</span>{{end}}<div class="small">{{if $many}}{{len .Operators}} operators{{else}}{{range .Operators}}{{.Name}}{{end}}{{end}}</div></div></div></th><td class="pin2">{{.Share.Power}} ({{.Share.Percent}})</td>
+{{range .Cells}}<td class="{{if .Yes}}yes{{else}}no{{end}}{{if .FirstOfDay}} first{{end}}">{{if $row.Operators}}{{if .Yes}}Yes{{if $many}} <span class="small">{{.Yes}} of {{len $row.Operators}}</span>{{end}}{{else}}No{{end}}{{end}}</td>{{end}}</tr>
+{{if $many}}{{range .Operators}}<tr class="operator" data-of="{{$row.ID}}" hidden><th class="pin1" scope="row">{{.Name}}</th><td class="pin2"></td>{{range .Cells}}<td class="{{if .Yes}}yes{{else}}no{{end}}{{if .FirstOfDay}} first{{end}}">{{if .Yes}}Yes{{else}}No{{end}}</td>{{end}}</tr>
+{{end}}{{end}}{{end}}</tbody>
+</table>
+</div>
+</main>{{end}}{{end}}
