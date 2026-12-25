@@ -3,7 +3,8 @@
 {{define "main"}}<main class="admin">
 {{$zone := .Zone}}{{with .Data}}<header class="top"><h1>{{if .ID}}Edit poll{{else}}New poll{{end}}</h1>{{template "timezone" $zone}}</header>
 {{range .Problems}}<p class="problem" role="alert">{{.}}</p>{{end}}
-<form method="post" action="{{if .ID}}/admin/polls/{{.ID}}/edit{{else}}/admin/polls{{end}}" autocomplete="off">
+<form method="post" action="{{if .ID}}/admin/polls/{{.ID}}/edit{{else}}/admin/polls{{end}}" autocomplete="off" data-guard{{if .Unsaved}} data-unsaved{{end}}>
+{{if .ID}}<input type="hidden" name="seen" value="{{.Seen}}">{{end}}
 <section class="part"><label class="field">Title<input type="text" name="title" value="{{.Title}}" maxlength="120" required></label></section>
 {{if not .ID}}<section class="part" id="valset">
 <h2>Valset</h2>

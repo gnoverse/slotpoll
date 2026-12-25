@@ -116,18 +116,84 @@ func TestEditLinkOnOtherBrowser(t *testing.T) {
 	}
 }
 
-func TestStaleTabDoesNotOverwriteAnotherAnswer(t *testing.T) {
+// A second tab opened before the first answer was saved must neither create a
+// second answer nor replace the first one without saying so.
+func TestSecondTab(t *testing.T) {
 	t.Parallel()
 	app := newTestApp(t)
 	p := app.createPoll(t, nil)
 	path := "/p/" + p.ID
-	tokenA := app.answer(t, p, "Ada", "alpha", p.Slots[0].ID)
 	c := app.browser(t)
-	stale := c.get(path)
-	c.post(path+"/edit-link", url.Values{"token": {tokenA}})
-	c.post(path+"/answer", fill(t, stale, "Bo", idOf(t, p, "Beta")))
-	if a := app.poll(t, p.ID).Answers; len(a) != 2 || a[0].Name != "Ada" || !a[0].Yes[p.Slots[0].ID] {
-		t.Errorf("answers = %+v, want Ada's unchanged beside Bo's", a)
+	first, second := c.get(path), c.get(path)
+	c.post(path+"/answer", fill(t, first, "Ana", idOf(t, p, "alpha"), p.Slots[0].ID))
+	token := c.cookie(p, "edit")
+
+	r := c.post(path+"/answer", fill(t, second, "Ana B", idOf(t, p, "Beta"), p.Slots[1].ID))
+	wantStatus(t, r, http.StatusUnprocessableEntity)
+	wantText(t, r, "This browser already has an answer, as Ana for alpha. Save again to replace it")
+	if a := app.poll(t, p.ID).Answers; len(a) != 1 || a[0].Name != "Ana" || !a[0].Yes[p.Slots[0].ID] || c.cookie(p, "edit") != token {
+		t.Errorf("answers = %+v, want Ana's unchanged and still held", a)
+	}
+	again := form(t, r)
+	if again.Get("name") != "Ana B" || again.Get("slot") != fmt.Sprint(p.Slots[1].ID) {
+		t.Errorf("the form lost what was typed: %v", again)
+	}
+	wantStatus(t, c.post(path+"/answer", again), http.StatusSeeOther)
+	if a := app.poll(t, p.ID).Answers; len(a) != 1 || a[0].Name != "Ana B" || !a[0].Yes[p.Slots[1].ID] {
+		t.Errorf("answers = %+v, want Ana's replaced", a)
+	}
+}
+
+func TestStaleDelete(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	p := app.createPoll(t, nil)
+	path := "/p/" + p.ID
+	c := app.browser(t)
+	c.post(path+"/answer", fill(t, c.get(path), "Bo", idOf(t, p, "Beta")))
+	stale := form(t, c.get(path))
+	renewed := auth.NewToken()
+	if err := app.store.SetAnswerToken(t.Context(), p.ID, app.poll(t, p.ID).Answers[0].ID, auth.HashToken(renewed)); err != nil {
+		t.Fatal(err)
+	}
+	c.post(path+"/edit-link", url.Values{"token": {renewed}})
+	page := c.follow(c.post(path+"/answer/delete", stale))
+	wantNoText(t, page, "Your answer is deleted")
+	wantText(t, page, "Nothing was deleted")
+	if n := len(app.poll(t, p.ID).Answers); n != 1 || c.cookie(p, "edit") != renewed {
+		t.Errorf("%d answers, cookie kept: %v; want the answer and its cookie left", n, c.cookie(p, "edit") == renewed)
+	}
+}
+
+func TestSlotsChangedAndRefused(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	p := app.createPoll(t, nil)
+	path := "/p/" + p.ID
+	c := app.browser(t)
+	sent := fill(t, c.get(path), " ", idOf(t, p, "alpha"), p.Slots[0].ID)
+	if err := app.store.UpdateDetails(t.Context(), p.ID, p.Version(), p.Title, []time.Time{slot2, slot3}); err != nil {
+		t.Fatal(err)
+	}
+	wantText(t, c.post(path+"/answer", sent), "Enter your name.", "The slots changed while you were answering.")
+}
+
+func TestFormAddressesLeadToPages(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	p := app.createPoll(t, nil)
+	for from, to := range map[string]string{
+		"/p/" + p.ID + "/answer":                   "/p/" + p.ID,
+		"/p/" + p.ID + "/answer/delete":            "/p/" + p.ID,
+		"/p/" + p.ID + "/password":                 "/p/" + p.ID,
+		"/admin/polls":                             "/admin/new",
+		"/admin/polls/" + p.ID + "/valset/check":   "/admin/polls/" + p.ID,
+		"/admin/polls/" + p.ID + "/answers/1/link": "/admin/polls/" + p.ID,
+	} {
+		r := app.browser(t).get(from)
+		if got := r.Header.Get("Location"); r.StatusCode != http.StatusSeeOther || got != to {
+			t.Errorf("GET %s: status %d to %q, want a redirect to %s", from, r.StatusCode, got, to)
+		}
 	}
 }
 
@@ -172,7 +238,7 @@ func TestSlotsChangedWhileAnswering(t *testing.T) {
 	path := "/p/" + p.ID
 	c := app.browser(t)
 	sent := fill(t, c.get(path), "Alex", idOf(t, p, "alpha"), p.Slots[0].ID, p.Slots[1].ID)
-	if err := app.store.UpdateDetails(t.Context(), p.ID, p.Title, []time.Time{slot2, slot3}); err != nil {
+	if err := app.store.UpdateDetails(t.Context(), p.ID, app.poll(t, p.ID).Version(), p.Title, []time.Time{slot2, slot3}); err != nil {
 		t.Fatal(err)
 	}
 	wantText(t, c.follow(c.post(path+"/answer", sent)), "The slots changed while you were answering. Check your answer.")
@@ -189,7 +255,7 @@ func TestAnswerRefused(t *testing.T) {
 	app.answer(t, p, "alex", "gamma")
 	stale := app.browser(t).get(path)
 	vals := []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}, {Address: "g1c", Moniker: "gamma", Power: 20}}
-	if err := app.store.UpdateValset(t.Context(), p.ID, "", "", vals); err != nil {
+	if err := app.store.UpdateValset(t.Context(), p.ID, app.poll(t, p.ID).Version(), "", "", vals); err != nil {
 		t.Fatal(err)
 	}
 	for name, tc := range map[string]struct {
@@ -226,7 +292,7 @@ func TestValidatorLeftValset(t *testing.T) {
 	path := "/p/" + p.ID
 	c := app.browser(t)
 	c.post(path+"/answer", fill(t, c.get(path), "Bo", idOf(t, p, "Beta")))
-	if err := app.store.UpdateValset(t.Context(), p.ID, "", "", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}); err != nil {
+	if err := app.store.UpdateValset(t.Context(), p.ID, app.poll(t, p.ID).Version(), "", "", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}); err != nil {
 		t.Fatal(err)
 	}
 	wantText(t, c.get(path), "Beta is no longer in the valset. Your answer does not count until you pick another validator.")
@@ -278,6 +344,7 @@ func TestAnswerNeedsPassword(t *testing.T) {
 	for _, action := range []string{"/answer", "/answer/delete", "/edit-link"} {
 		r := app.browser(t).post("/p/"+p.ID+action, values)
 		wantStatus(t, r, http.StatusUnauthorized)
+		wantText(t, r, "Nothing was saved")
 		if len(r.Cookies()) != 0 {
 			t.Errorf("%s set cookies %v", action, r.Cookies())
 		}

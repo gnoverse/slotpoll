@@ -17,6 +17,7 @@ var (
 	ErrNameTaken   = errors.New("name already used for this validator")
 	ErrNotInValset = errors.New("validator is not in the valset")
 	ErrClosed      = errors.New("poll is closed")
+	ErrChanged     = errors.New("poll has changed since it was read")
 )
 
 // Store is a SQLite database of polls.

@@ -168,6 +168,44 @@ func TestALBKeyIDCannotLeaveTheKeyURL(t *testing.T) {
 	}
 }
 
+// A slow key server must not hold up admins whose key is known.
+func TestALBKnownKeyDoesNotWait(t *testing.T) {
+	s := newSigner(t)
+	known := sign(t, s.key, header(nil), ada)
+	if _, err := s.alb.Email(requestWith(known)); err != nil {
+		t.Fatal(err)
+	}
+	asked, release := make(chan struct{}), make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(asked)
+		<-release
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer slow.Close()
+	s.alb.cfg.KeyURL = slow.URL
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = s.alb.Email(requestWith(sign(t, s.key, header(map[string]any{"kid": "new"}), ada)))
+	}()
+	<-asked
+	answered := make(chan error, 1)
+	go func() {
+		_, err := s.alb.Email(requestWith(known))
+		answered <- err
+	}()
+	select {
+	case err := <-answered:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("an admin with a known key waited for another key")
+	}
+	close(release)
+	<-done
+}
+
 func TestLocalAdmin(t *testing.T) {
 	if email, err := LocalAdmin("me@localhost").Email(requestWith("")); err != nil || email != "me@localhost" {
 		t.Errorf("Email = %q, %v", email, err)

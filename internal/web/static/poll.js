@@ -25,28 +25,17 @@ addEventListener('hashchange', openPrivateLink)
 
 const answer = document.getElementById('answer')
 if (answer) {
-  const content = () => new URLSearchParams(new FormData(answer)).toString()
-  const saved = 'unsaved' in answer.dataset ? null : content()
-  const isUnsaved = () => content() !== saved
+  const changed = guard(answer)
   const update = () => {
-    document.getElementById('unsaved').textContent = isUnsaved() ? 'You have unsaved changes.' : ''
-  }
-  const warn = (event) => {
-    if (isUnsaved()) event.preventDefault()
+    document.getElementById('unsaved').textContent = changed() ? 'You have unsaved changes.' : ''
   }
   update()
   document.addEventListener('input', (event) => {
     if (event.target.form === answer) update()
   })
-  addEventListener('beforeunload', warn)
-  answer.addEventListener('submit', () => removeEventListener('beforeunload', warn))
-
   document.getElementById('delete')?.addEventListener('submit', (event) => {
-    if (confirm('Delete your answer? Your name and choices are removed from this poll.')) {
-      removeEventListener('beforeunload', warn)
-    } else {
-      event.preventDefault()
-    }
+    if (confirm('Delete your answer? Your name and choices are removed from this poll.')) leaving = true
+    else event.preventDefault()
   })
 }
 

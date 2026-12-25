@@ -25,9 +25,38 @@ if (zoneMenu) {
   const zones = new Set(['UTC', own, shown, ...Intl.supportedValuesOf('timeZone')])
   zoneMenu.replaceChildren(...[...zones].map((z) => new Option(z, z, z === shown, z === shown)))
   zoneMenu.addEventListener('change', () => {
-    if (useZone(zoneMenu.value)) location.reload()
+    if (isUnsaved() && !confirm('Changing the timezone loads the page again. Lose your unsaved changes?')) {
+      zoneMenu.value = shown
+      return
+    }
+    leaving = true
+    // Unlike a reload, this does not send again a form that led to this page.
+    if (useZone(zoneMenu.value)) location.assign(location.pathname)
   })
 }
+
+// ---- Unsaved changes
+
+const guarded = [] // for each guarded form, a function telling if it changed
+let leaving = false // on purpose: nothing to warn about
+const isUnsaved = () => !leaving && guarded.some((changed) => changed())
+
+// guard warns before leaving the page with changes in a form. It returns a
+// function telling if there are any.
+function guard(form) {
+  const content = () => new URLSearchParams(new FormData(form)).toString()
+  const saved = 'unsaved' in form.dataset ? null : content()
+  const changed = () => content() !== saved
+  guarded.push(changed)
+  form.addEventListener('submit', () => (leaving = true))
+  return changed
+}
+addEventListener('beforeunload', (event) => {
+  if (isUnsaved()) event.preventDefault()
+})
+for (const form of document.querySelectorAll('[data-guard]')) guard(form)
+
+// ---- Notices and copying
 
 // A notice is about what was just done: reloading does not repeat it.
 if (!reloading && location.search) history.replaceState(null, '', location.pathname + location.hash)

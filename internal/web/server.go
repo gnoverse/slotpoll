@@ -58,6 +58,12 @@ func New(cfg Config) http.Handler {
 
 	admin := http.NewServeMux()
 	admin.HandleFunc("/", s.notFound)
+	// A page shown in answer to a form stays at the form's address. Loading
+	// that address again leads to the page it belongs to.
+	admin.HandleFunc("GET /admin/polls/{poll}/{action...}", func(w http.ResponseWriter, r *http.Request) {
+		redirectToManage(w, r, r.PathValue("poll"), "")
+	})
+	admin.Handle("GET /admin/polls", http.RedirectHandler("/admin/new", http.StatusSeeOther))
 	admin.HandleFunc("GET /admin", s.listPolls)
 	admin.HandleFunc("GET /admin/new", s.newPoll)
 	admin.HandleFunc("POST /admin/polls", s.createPoll)
@@ -81,6 +87,9 @@ func New(cfg Config) http.Handler {
 	mux.Handle("/admin", s.requireAdmin(admin))
 	mux.Handle("/admin/", s.requireAdmin(admin))
 	mux.HandleFunc("GET /p/{poll}", s.showPoll)
+	mux.HandleFunc("GET /p/{poll}/{action...}", func(w http.ResponseWriter, r *http.Request) {
+		redirectToPoll(w, r, r.PathValue("poll"), "")
+	})
 	mux.HandleFunc("POST /p/{poll}/password", s.typePassword)
 	mux.HandleFunc("POST /p/{poll}/answer", s.saveAnswer)
 	mux.HandleFunc("POST /p/{poll}/answer/delete", s.deleteAnswer)
@@ -245,7 +254,7 @@ func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	fmt.Fprintln(w, "ok")
+	_, _ = fmt.Fprintln(w, "ok")
 }
 
 // clientAddress returns the address a request comes from. Behind the load

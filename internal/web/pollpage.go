@@ -186,6 +186,7 @@ var notices = map[string]string{
 	"saved":   "Your answer is saved.",
 	"deleted": "Your answer is deleted.",
 	"changed": "The slots changed while you were answering. Check your answer.",
+	"stale":   "Nothing was deleted: this answer was already deleted, or its private link was replaced.",
 	"badlink": "This private link no longer works. Ask the organiser for a new one.",
 
 	"created":     "The poll is created. Send its link to the operators.",
@@ -246,7 +247,7 @@ func (s *server) openedPoll(w http.ResponseWriter, r *http.Request) (poll.Poll, 
 		return poll.Poll{}, false
 	}
 	if !hasAccess(r, p) {
-		s.askPassword(w, r, http.StatusUnauthorized, p, "Type the password to go on.")
+		s.askPassword(w, r, http.StatusUnauthorized, p, "Nothing was saved. Type the password to go on.")
 		return poll.Poll{}, false
 	}
 	return p, s.readForm(w, r)
@@ -324,7 +325,7 @@ func redirectToPoll(w http.ResponseWriter, r *http.Request, pollID, notice strin
 func slotsKey(slots []poll.Slot) string {
 	hash := sha256.New()
 	for _, slot := range slots {
-		fmt.Fprintln(hash, slot.ID)
+		_, _ = fmt.Fprintln(hash, slot.ID)
 	}
 	return hex.EncodeToString(hash.Sum(nil))[:16]
 }

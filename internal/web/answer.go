@@ -90,13 +90,33 @@ func (s *server) saveAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	form := answerForm{Token: token, Name: r.PostForm.Get("name"), Yes: map[int64]bool{}}
 	form.ValidatorID = parseID(r.PostForm.Get("validator"))
+	slotsChanged := r.PostForm.Get("seen") != slotsKey(p.Slots)
 	var slots []int64
 	for _, value := range r.PostForm["slot"] {
 		slots = append(slots, parseID(value))
 		form.Yes[parseID(value)] = true
 	}
 
+	held, err := s.formOf(r, p)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	_, saved, err := s.answerOf(r, p.ID, token)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	form.Saved = saved
+
 	problem := form.problem()
+	if problem == "" && held.Saved && !saved {
+		// The page was opened before this browser got its answer. The form shown
+		// again edits that answer.
+		form.Token, form.Saved = held.Token, true
+		problem = fmt.Sprintf("This browser already has an answer, as %s for %s. Save again to replace it, or use a private window to answer for another validator.",
+			held.Name, validatorNames(p.Validators)[held.ValidatorID])
+	}
 	if problem == "" {
 		in := store.AnswerInput{Name: form.Name, ValidatorID: form.ValidatorID, SlotIDs: slots}
 		err := s.Store.SaveAnswer(r.Context(), p.ID, auth.HashToken(token), in)
@@ -112,19 +132,16 @@ func (s *server) saveAnswer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if problem != "" {
-		_, saved, err := s.answerOf(r, p.ID, token)
-		if err != nil {
-			s.fail(w, r, err)
-			return
+		if slotsChanged {
+			problem += " " + notices["changed"]
 		}
-		form.Saved = saved
 		s.renderPoll(w, r, http.StatusUnprocessableEntity, p, form, problem)
 		return
 	}
 
 	s.setCookie(w, p.ID, "edit", token)
 	notice := "saved"
-	if r.PostForm.Get("seen") != slotsKey(p.Slots) {
+	if slotsChanged {
 		notice = "changed"
 	}
 	redirectToPoll(w, r, p.ID, notice)
@@ -158,13 +175,20 @@ func (s *server) deleteAnswer(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.Store.DeleteAnswerByToken(r.Context(), p.ID, auth.HashToken(r.PostForm.Get("token")))
-	if err != nil && !errors.Is(err, store.ErrNotFound) { // already deleted is what they want
+	token, notice := r.PostForm.Get("token"), "deleted"
+	err := s.Store.DeleteAnswerByToken(r.Context(), p.ID, auth.HashToken(token))
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		notice = "stale"
+	case err != nil:
 		s.fail(w, r, err)
 		return
 	}
-	s.setCookie(w, p.ID, "edit", "")
-	redirectToPoll(w, r, p.ID, "deleted")
+	// The browser may hold another answer than the one of an old page.
+	if cookie, err := r.Cookie("edit"); err == nil && cookie.Value == token {
+		s.setCookie(w, p.ID, "edit", "")
+	}
+	redirectToPoll(w, r, p.ID, notice)
 }
 
 func (s *server) openEditLink(w http.ResponseWriter, r *http.Request) {

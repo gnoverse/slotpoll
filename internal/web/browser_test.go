@@ -475,6 +475,42 @@ func TestBrowserCustomValset(t *testing.T) {
 	}
 }
 
+func TestBrowserAdminTimezone(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	b := app.openBrowser(t, playwright.BrowserNewContextOptions{})
+	accept := false
+	b.OnDialog(func(d playwright.Dialog) {
+		if accept {
+			_ = d.Accept()
+		} else {
+			_ = d.Dismiss()
+		}
+	})
+	b.visit("/admin/new")
+	b.fill("[name=title]", "Typed")
+	b.choose("#tz", "Asia/Tokyo")
+	b.wantValue("#tz", "UTC")
+	b.wantValue("[name=title]", "Typed")
+	accept = true
+	b.choose("#tz", "Asia/Tokyo")
+	b.wantValue("[name=title]", "")
+	b.wantValue("#tz", "Asia/Tokyo")
+
+	// A page that came from sending a form is not sent again.
+	p := app.createPoll(t, nil)
+	app.answer(t, p, "Ada", "alpha")
+	b.visit("/admin/polls/" + p.ID)
+	b.click("text=New private link")
+	link, err := b.Locator("#new-link").InputValue()
+	b.must(err)
+	b.choose("#tz", "Europe/Paris")
+	b.wantCount("#new-link", 0)
+	operator := app.openBrowser(t, playwright.BrowserNewContextOptions{})
+	operator.visit(strings.TrimPrefix(link, app.url))
+	operator.wantValue("[name=name]", "Ada")
+}
+
 func TestBrowserMainPath(t *testing.T) {
 	t.Parallel()
 	app := newTestApp(t)

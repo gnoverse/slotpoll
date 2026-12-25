@@ -60,6 +60,8 @@ func (s *server) listPolls(w http.ResponseWriter, r *http.Request) {
 // pollForm is the page that creates a poll or edits its title and slots.
 type pollForm struct {
 	ID       string // empty for a new poll
+	Seen     string // version of the poll edited
+	Unsaved  bool   // the form holds refused changes
 	Title    string
 	Network  poll.Network
 	Networks []networkChoice
@@ -81,16 +83,12 @@ type customRow struct{ ID, Moniker, Power string }
 
 func formFrom(form url.Values) pollForm {
 	return pollForm{
-		Title: form.Get("title"), Network: poll.Network(form.Get("network")), Password: form.Get("password"),
+		Seen: form.Get("seen"), Unsaved: true, Title: form.Get("title"), Network: poll.Network(form.Get("network")), Password: form.Get("password"),
 		Rows: readRows(form), Picker: pickerOf(form),
 	}
 }
 
-func (s *server) renderPollForm(w http.ResponseWriter, r *http.Request, form pollForm) {
-	status := http.StatusOK
-	if len(form.Problems) > 0 {
-		status = http.StatusUnprocessableEntity
-	}
+func (s *server) renderPollForm(w http.ResponseWriter, r *http.Request, status int, form pollForm) {
 	form.Zones = form.Picker.Zones(viewerZone(r).String())
 	form.List = form.Picker.list(viewerZone(r))
 	// The list shows its own problems.
@@ -142,7 +140,7 @@ func plural(n int, noun string) string {
 }
 
 func (s *server) newPoll(w http.ResponseWriter, r *http.Request) {
-	s.renderPollForm(w, r, pollForm{Network: poll.Mainnet, Picker: slotPicker{Zone: "UTC"}})
+	s.renderPollForm(w, r, http.StatusOK, pollForm{Network: poll.Mainnet, Picker: slotPicker{Zone: "UTC"}})
 }
 
 func (s *server) createPoll(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +173,7 @@ func (s *server) createPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(problems) > 0 {
 		form.Problems = problems
-		s.renderPollForm(w, r, form)
+		s.renderPollForm(w, r, http.StatusUnprocessableEntity, form)
 		return
 	}
 	id, err := s.Store.CreatePoll(r.Context(), n)

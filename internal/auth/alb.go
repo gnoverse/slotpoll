@@ -125,9 +125,10 @@ func (a *ALB) publicKey(ctx context.Context, id string) (key *ecdsa.PublicKey, e
 		return nil, errors.New("malformed key ID")
 	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if key, ok := a.keys[id]; ok {
-		return key, nil
+	known := a.keys[id]
+	a.mu.Unlock()
+	if known != nil {
+		return known, nil
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.cfg.KeyURL+"/"+id, nil)
 	if err != nil {
@@ -157,7 +158,9 @@ func (a *ALB) publicKey(ctx context.Context, id string) (key *ecdsa.PublicKey, e
 	if !ok || key.Curve != elliptic.P256() {
 		return nil, errors.New("key is not on the P-256 curve")
 	}
+	a.mu.Lock()
 	a.keys[id] = key
+	a.mu.Unlock()
 	return key, nil
 }
 

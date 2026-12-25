@@ -20,6 +20,7 @@ import (
 
 type managePage struct {
 	ID, Title, Link string
+	Version         string // of what the page shows
 	Closed          bool
 	HasPassword     bool
 	Network, Valset string
@@ -52,7 +53,7 @@ type newLink struct{ Name, Link string }
 func (s *server) newManagePage(p poll.Poll, zone *time.Location) managePage {
 	active := activeOf(p)
 	page := managePage{
-		ID: p.ID, Title: p.Title, Link: s.BaseURL + "/p/" + p.ID, Closed: p.Closed, HasPassword: p.PasswordHash != "",
+		ID: p.ID, Version: p.Version(), Title: p.Title, Link: s.BaseURL + "/p/" + p.ID, Closed: p.Closed, HasPassword: p.PasswordHash != "",
 		Network: networkLabels[p.Network], Valset: describeValset(active), ValsetAt: newStamp(p.ValsetAt, zone),
 	}
 	if p.Network == poll.Custom {
@@ -98,8 +99,20 @@ func (s *server) refuse(w http.ResponseWriter, r *http.Request, page managePage,
 	s.render(w, r, http.StatusUnprocessableEntity, "admin_manage.html", page)
 }
 
+// refuseStale shows the poll as it is to an admin whose page was outdated.
+func (s *server) refuseStale(w http.ResponseWriter, r *http.Request) {
+	if _, page, ok := s.managed(w, r); ok {
+		page.Problem = changedMeanwhile
+		s.render(w, r, http.StatusConflict, "admin_manage.html", page)
+	}
+}
+
 // finish ends a change: back to the manage page, or to an error.
 func (s *server) finish(w http.ResponseWriter, r *http.Request, err error, pollID, notice string) {
+	if errors.Is(err, store.ErrChanged) {
+		s.refuseStale(w, r)
+		return
+	}
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -108,7 +121,11 @@ func (s *server) finish(w http.ResponseWriter, r *http.Request, err error, pollI
 }
 
 func redirectToManage(w http.ResponseWriter, r *http.Request, pollID, notice string) {
-	http.Redirect(w, r, "/admin/polls/"+pollID+"?notice="+notice, http.StatusSeeOther)
+	target := "/admin/polls/" + pollID
+	if notice != "" {
+		target += "?notice=" + notice
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 // ---- Confirmation
@@ -138,20 +155,37 @@ func (s *server) confirm(w http.ResponseWriter, r *http.Request, c confirmation)
 // ---- Title and slots
 
 func (s *server) editPoll(w http.ResponseWriter, r *http.Request) {
-	p, _, ok := s.managed(w, r)
-	if !ok {
-		return
+	if p, _, ok := s.managed(w, r); ok {
+		s.renderPollForm(w, r, http.StatusOK, editForm(p))
 	}
-	form := pollForm{ID: p.ID, Title: p.Title, Picker: slotPicker{Zone: "UTC"}}
+}
+
+// editForm is the form of a poll as it is stored.
+func editForm(p poll.Poll) pollForm {
+	form := pollForm{ID: p.ID, Seen: p.Version(), Title: p.Title, Picker: slotPicker{Zone: "UTC"}}
 	for _, slot := range p.Slots {
 		form.Picker.Keep = append(form.Picker.Keep, slot.At.Format(time.RFC3339))
 	}
-	s.renderPollForm(w, r, form)
+	return form
 }
+
+// changedMeanwhile tells an admin that saving would have undone someone else's
+// change.
+const changedMeanwhile = "Someone changed this poll while you were editing it. Nothing was saved. This is the poll as it is: make your changes again."
 
 func (s *server) saveDetails(w http.ResponseWriter, r *http.Request) {
 	p, _, ok := s.managed(w, r)
 	if !ok {
+		return
+	}
+	seen := r.PostForm.Get("seen")
+	refuseStale := func(p poll.Poll) {
+		form := editForm(p)
+		form.Problems = []string{changedMeanwhile}
+		s.renderPollForm(w, r, http.StatusConflict, form)
+	}
+	if seen != p.Version() {
+		refuseStale(p)
 		return
 	}
 	title := strings.TrimSpace(r.PostForm.Get("title"))
@@ -159,7 +193,7 @@ func (s *server) saveDetails(w http.ResponseWriter, r *http.Request) {
 	if problems = append(problems, checkDetails(title, slots, p.Slots)...); len(problems) > 0 {
 		form := formFrom(r.PostForm)
 		form.ID, form.Problems = p.ID, problems
-		s.renderPollForm(w, r, form)
+		s.renderPollForm(w, r, http.StatusUnprocessableEntity, form)
 		return
 	}
 	if lost := lostAnswers(p, slots, viewerZone(r)); len(lost) > 0 && !isConfirmed(r) {
@@ -169,7 +203,14 @@ func (s *server) saveDetails(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	s.finish(w, r, s.Store.UpdateDetails(r.Context(), p.ID, title, slots), p.ID, "updated")
+	err := s.Store.UpdateDetails(r.Context(), p.ID, seen, title, slots)
+	if errors.Is(err, store.ErrChanged) {
+		if p, _, ok := s.managed(w, r); ok {
+			refuseStale(p)
+		}
+		return
+	}
+	s.finish(w, r, err, p.ID, "updated")
 }
 
 // lostAnswers describes the slots with a Yes that are not in slots.
@@ -263,11 +304,16 @@ func (s *server) updateValset(w http.ResponseWriter, r *http.Request) {
 		s.showChanges(w, r, p, page, snapshot.Validators, "The valset changed again. Check the new changes.")
 		return
 	}
-	err = s.Store.UpdateValset(r.Context(), p.ID, snapshot.Chain, snapshot.Height, snapshot.Validators)
+	err = s.Store.UpdateValset(r.Context(), p.ID, p.Version(), snapshot.Chain, snapshot.Height, snapshot.Validators)
 	s.finish(w, r, err, p.ID, "valset")
 }
 
 func (s *server) updateCustomValset(w http.ResponseWriter, r *http.Request, p poll.Poll, page managePage) {
+	seen := r.PostForm.Get("seen")
+	if seen != p.Version() {
+		s.refuseStale(w, r)
+		return
+	}
 	page.Rows = readRows(r.PostForm)
 	vals, err := customValset(page.Rows)
 	if err != nil {
@@ -276,7 +322,10 @@ func (s *server) updateCustomValset(w http.ResponseWriter, r *http.Request, p po
 	}
 	var silenced []string
 	for _, v := range activeOf(p) {
-		if slices.ContainsFunc(vals, func(n poll.Validator) bool { return n.ID == v.ID }) {
+		// One removed and typed again keeps its answers.
+		if slices.ContainsFunc(vals, func(n poll.Validator) bool {
+			return n.ID == v.ID || n.ID == 0 && strings.EqualFold(n.Moniker, v.Moniker)
+		}) {
 			continue
 		}
 		var operators []string
@@ -294,7 +343,7 @@ func (s *server) updateCustomValset(w http.ResponseWriter, r *http.Request, p po
 		})
 		return
 	}
-	err = s.Store.UpdateValset(r.Context(), p.ID, "", "", vals)
+	err = s.Store.UpdateValset(r.Context(), p.ID, seen, "", "", vals)
 	if errors.Is(err, store.ErrNotInValset) {
 		s.refuse(w, r, page, "This valset does not match the poll. Reload the page and try again.")
 		return

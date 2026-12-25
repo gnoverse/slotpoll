@@ -139,11 +139,11 @@ func TestCustomValsetEdit(t *testing.T) {
 	}
 	id := func(i int) string { return form["validator"][i] }
 
-	refused := c.post(path+"/valset", url.Values{"validator": {id(0)}, "moniker": {"alice"}, "power": {"lots"}})
+	refused := c.post(path+"/valset", url.Values{"seen": form["seen"], "validator": {id(0)}, "moniker": {"alice"}, "power": {"lots"}})
 	wantStatus(t, refused, http.StatusUnprocessableEntity)
 	wantText(t, refused, "whole number", `value="lots"`)
 
-	page := c.post(path+"/valset", url.Values{"validator": {id(0), id(2), ""}, "moniker": {"alice", "carol", "dan"}, "power": {"50", "20", "10"}})
+	page := c.post(path+"/valset", url.Values{"seen": form["seen"], "validator": {id(0), id(2), ""}, "moniker": {"alice", "carol", "dan"}, "power": {"50", "20", "10"}})
 	wantText(t, page, "bob", "Kai")
 	if got := monikers(app.poll(t, p.ID)); len(got) != 3 || got[0] != "alice 40" {
 		t.Errorf("valset = %v before confirming, want it unchanged", got)
@@ -175,6 +175,7 @@ func TestEditPoll(t *testing.T) {
 		t.Errorf("poll = %+v, want a new title, three slots and Kai's two Yes", got)
 	}
 
+	form.Set("seen", got.Version())
 	form.Set("drop", later.Format(time.RFC3339))
 	page := c.post(path, form)
 	wantText(t, page, "1 operator said Yes")
@@ -186,11 +187,58 @@ func TestEditPoll(t *testing.T) {
 		t.Errorf("poll = %+v, want the later slot removed", got)
 	}
 
+	form.Set("seen", app.poll(t, p.ID).Version())
 	// A past instant counts as kept only if the poll has it.
 	form.Set("keep", past.Add(-time.Hour).Format(time.RFC3339))
 	wantStatus(t, c.post(path, form), http.StatusUnprocessableEntity)
 	form.Set("title", "")
 	wantText(t, c.post(path, form), "Give the poll a title")
+}
+
+// Two admins edit the same poll: the second one to save must not undo the first.
+func TestStaleAdminPages(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	c := app.browser(t)
+	p := app.created(t, newPollForm(url.Values{"network": {"custom"}, "validator": {""}, "moniker": {"alice"}, "power": {"20"}}))
+	path := "/admin/polls/" + p.ID
+	details, vals := formAt(t, c.get(path+"/edit"), path+"/edit"), formAt(t, c.get(path), path+"/valset")
+
+	other := formAt(t, c.get(path), path+"/valset")
+	other.Add("validator", "")
+	other.Add("moniker", "bob")
+	other.Add("power", "100")
+	c.follow(c.post(path+"/valset", other))
+	before := app.poll(t, p.ID)
+
+	details.Set("title", "Typo fixed")
+	for action, stale := range map[string]url.Values{"/edit": details, "/valset": vals} {
+		r := c.post(path+action, stale)
+		wantStatus(t, r, http.StatusConflict)
+		wantText(t, r, "Someone changed this poll while you were editing it.")
+		if got := app.poll(t, p.ID); fmt.Sprint(got) != fmt.Sprint(before) {
+			t.Errorf("%s: a stale form changed the poll", action)
+		}
+		fresh := formAt(t, r, path+action)
+		if fresh.Get("seen") != before.Version() {
+			t.Errorf("%s: the page shown again is not the current one", action)
+		}
+	}
+}
+
+func TestCustomValidatorRetyped(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	c := app.browser(t)
+	p := app.created(t, newPollForm(url.Values{"network": {"custom"}, "validator": {""}, "moniker": {"alice"}, "power": {"20"}}))
+	app.answer(t, p, "Kai", "alice", p.Slots[0].ID)
+	form := formAt(t, c.get("/admin/polls/"+p.ID), "/admin/polls/"+p.ID+"/valset")
+	form["validator"] = []string{""}
+	c.follow(c.post("/admin/polls/"+p.ID+"/valset", form))
+	got := app.poll(t, p.ID)
+	if count := got.CountSlot(got.Slots[0].ID); count.Yes != 20 {
+		t.Errorf("Kai's answer counts %d, want 20", count.Yes)
+	}
 }
 
 func TestPasswordChange(t *testing.T) {

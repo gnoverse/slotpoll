@@ -96,7 +96,7 @@ func TestPollRoundTrip(t *testing.T) {
 
 	s, err = Open(t.Context(), path)
 	must(t, err)
-	defer s.Close()
+	defer func() { must(t, s.Close()) }()
 	after := load(t, s, before.ID)
 	if diff := cmp.Diff(before, after); diff != "" {
 		t.Errorf("poll changed after reopening (-before +after):\n%s", diff)
@@ -133,10 +133,15 @@ func TestCreatePollEnforcesLimits(t *testing.T) {
 	}
 }
 
+func version(t *testing.T, s *Store, id string) string {
+	t.Helper()
+	return load(t, s, id).Version()
+}
+
 func TestUpdateDetailsKeepsSlotIDs(t *testing.T) {
 	s := openStore(t)
 	p := create(t, s, newPoll())
-	must(t, s.UpdateDetails(t.Context(), p.ID, "New title", []time.Time{slotC, slotB}))
+	must(t, s.UpdateDetails(t.Context(), p.ID, version(t, s, p.ID), "New title", []time.Time{slotC, slotB}))
 	got := load(t, s, p.ID)
 	if got.Title != "New title" || len(got.Slots) != 2 {
 		t.Fatalf("got title %q and %d slots", got.Title, len(got.Slots))
@@ -151,7 +156,7 @@ func TestUpdateValsetByAddress(t *testing.T) {
 	p := create(t, s, newPoll())
 	beta := validator(t, p, "beta")
 
-	must(t, s.UpdateValset(t.Context(), p.ID, "gnoland-1", "43", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}))
+	must(t, s.UpdateValset(t.Context(), p.ID, version(t, s, p.ID), "gnoland-1", "43", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}))
 	got := load(t, s, p.ID)
 	if v := validator(t, got, "beta"); v.Active || v.ID != beta.ID {
 		t.Errorf("removed validator = %+v, want it inactive with ID %d", v, beta.ID)
@@ -160,7 +165,7 @@ func TestUpdateValsetByAddress(t *testing.T) {
 		t.Errorf("height = %q, want 43", got.Height)
 	}
 
-	must(t, s.UpdateValset(t.Context(), p.ID, "gnoland-1", "44", []poll.Validator{
+	must(t, s.UpdateValset(t.Context(), p.ID, version(t, s, p.ID), "gnoland-1", "44", []poll.Validator{
 		{Address: "g1a", Moniker: "alpha", Power: 60}, {Address: "g1b", Moniker: "beta-2", Power: 70},
 	}))
 	want := poll.Validator{ID: beta.ID, Address: "g1b", Moniker: "beta-2", Power: 70, Active: true}
@@ -178,16 +183,16 @@ func TestUpdateValsetCustom(t *testing.T) {
 	alpha, beta := validator(t, p, "alpha"), validator(t, p, "beta")
 
 	// alpha is renamed and beta removed.
-	must(t, s.UpdateValset(t.Context(), p.ID, "", "", []poll.Validator{{ID: alpha.ID, Moniker: "omega", Power: 61}}))
+	must(t, s.UpdateValset(t.Context(), p.ID, version(t, s, p.ID), "", "", []poll.Validator{{ID: alpha.ID, Moniker: "omega", Power: 61}}))
 	if v := validator(t, load(t, s, p.ID), "omega"); v.ID != alpha.ID || v.Power != 61 {
 		t.Errorf("renamed validator = %+v, want ID %d and power 61", v, alpha.ID)
 	}
 	// beta comes back as a new row.
-	must(t, s.UpdateValset(t.Context(), p.ID, "", "", []poll.Validator{{ID: alpha.ID, Moniker: "omega", Power: 61}, {Moniker: "BETA", Power: 5}}))
+	must(t, s.UpdateValset(t.Context(), p.ID, version(t, s, p.ID), "", "", []poll.Validator{{ID: alpha.ID, Moniker: "omega", Power: 61}, {Moniker: "BETA", Power: 5}}))
 	if v := validator(t, load(t, s, p.ID), "BETA"); v.ID != beta.ID || !v.Active {
 		t.Errorf("returning validator = %+v, want it active with ID %d", v, beta.ID)
 	}
-	err := s.UpdateValset(t.Context(), p.ID, "", "", []poll.Validator{{ID: validator(t, foreign, "alpha").ID, Moniker: "x", Power: 1}})
+	err := s.UpdateValset(t.Context(), p.ID, version(t, s, p.ID), "", "", []poll.Validator{{ID: validator(t, foreign, "alpha").ID, Moniker: "x", Power: 1}})
 	wantErr(t, "validator of another poll", err, ErrNotInValset)
 }
 
@@ -221,10 +226,10 @@ func TestDeletePollAndUnknownPoll(t *testing.T) {
 	_, err = s.AnswerByToken(ctx, p.ID, "t")
 	wantErr(t, "AnswerByToken", err, ErrNotFound)
 	for name, err := range map[string]error{
-		"UpdateDetails":       s.UpdateDetails(ctx, p.ID, "x", []time.Time{slotA}),
+		"UpdateDetails":       s.UpdateDetails(ctx, p.ID, "", "x", []time.Time{slotA}),
 		"SetPassword":         s.SetPassword(ctx, p.ID, "x"),
 		"SetClosed":           s.SetClosed(ctx, p.ID, true),
-		"UpdateValset":        s.UpdateValset(ctx, p.ID, "", "", newPoll().Validators),
+		"UpdateValset":        s.UpdateValset(ctx, p.ID, "", "", "", newPoll().Validators),
 		"DeletePoll":          s.DeletePoll(ctx, p.ID),
 		"SaveAnswer":          s.SaveAnswer(ctx, p.ID, "t", AnswerInput{Name: "x", ValidatorID: 1}),
 		"DeleteAnswerByToken": s.DeleteAnswerByToken(ctx, p.ID, "t"),
@@ -282,7 +287,7 @@ func TestSaveAnswerNameTaken(t *testing.T) {
 func TestSaveAnswerIgnoresUnknownSlots(t *testing.T) {
 	s := openStore(t)
 	p, other := create(t, s, newPoll()), create(t, s, newPoll())
-	must(t, s.UpdateDetails(t.Context(), p.ID, p.Title, []time.Time{slotB}))
+	must(t, s.UpdateDetails(t.Context(), p.ID, version(t, s, p.ID), p.Title, []time.Time{slotB}))
 	save(t, s, p, "t1", "Alex", "alpha", p.Slots[0].ID, p.Slots[1].ID, p.Slots[1].ID, other.Slots[0].ID)
 	want := map[int64]bool{p.Slots[1].ID: true}
 	if diff := cmp.Diff(want, load(t, s, p.ID).Answers[0].Yes); diff != "" {
@@ -293,7 +298,7 @@ func TestSaveAnswerIgnoresUnknownSlots(t *testing.T) {
 func TestSaveAnswerRefuses(t *testing.T) {
 	s, ctx := openStore(t), t.Context()
 	p, other := create(t, s, newPoll()), create(t, s, newPoll())
-	must(t, s.UpdateValset(ctx, p.ID, "", "", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}))
+	must(t, s.UpdateValset(ctx, p.ID, version(t, s, p.ID), "", "", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}))
 	wantErr(t, "inactive validator", s.SaveAnswer(ctx, p.ID, "t", AnswerInput{Name: "x", ValidatorID: validator(t, p, "beta").ID}), ErrNotInValset)
 	wantErr(t, "validator of another poll", s.SaveAnswer(ctx, p.ID, "t", AnswerInput{Name: "x", ValidatorID: validator(t, other, "alpha").ID}), ErrNotInValset)
 
@@ -311,12 +316,12 @@ func TestAnswerSurvivesValsetChange(t *testing.T) {
 	s, ctx := openStore(t), t.Context()
 	p := create(t, s, newPoll())
 	save(t, s, p, "t", "Alex", "beta", p.Slots[0].ID)
-	must(t, s.UpdateValset(ctx, p.ID, "", "", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}))
+	must(t, s.UpdateValset(ctx, p.ID, version(t, s, p.ID), "", "", []poll.Validator{{Address: "g1a", Moniker: "alpha", Power: 60}}))
 	gone := load(t, s, p.ID)
 	if len(gone.Answers) != 1 || gone.CountSlot(p.Slots[0].ID).Yes != 0 {
 		t.Errorf("validator removed: %d answers, %d counted; want 1 kept, 0 counted", len(gone.Answers), gone.CountSlot(p.Slots[0].ID).Yes)
 	}
-	must(t, s.UpdateValset(ctx, p.ID, "", "", newPoll().Validators))
+	must(t, s.UpdateValset(ctx, p.ID, version(t, s, p.ID), "", "", newPoll().Validators))
 	if got := load(t, s, p.ID).CountSlot(p.Slots[0].ID).Yes; got != 40 {
 		t.Errorf("validator back: %d counted, want 40", got)
 	}
@@ -326,8 +331,8 @@ func TestRemovingSlotDeletesItsAnswers(t *testing.T) {
 	s, ctx := openStore(t), t.Context()
 	p := create(t, s, newPoll())
 	save(t, s, p, "t", "Alex", "alpha", p.Slots[0].ID, p.Slots[1].ID)
-	must(t, s.UpdateDetails(ctx, p.ID, p.Title, []time.Time{slotB}))
-	must(t, s.UpdateDetails(ctx, p.ID, p.Title, []time.Time{slotA, slotB}))
+	must(t, s.UpdateDetails(ctx, p.ID, version(t, s, p.ID), p.Title, []time.Time{slotB}))
+	must(t, s.UpdateDetails(ctx, p.ID, version(t, s, p.ID), p.Title, []time.Time{slotA, slotB}))
 	want := map[int64]bool{p.Slots[1].ID: true}
 	if diff := cmp.Diff(want, load(t, s, p.ID).Answers[0].Yes); diff != "" {
 		t.Errorf("Yes slots (-want +got):\n%s", diff)
@@ -349,5 +354,41 @@ func TestAnswerTokens(t *testing.T) {
 	wantErr(t, "replaced token", err, ErrNotFound)
 	if _, err = s.AnswerByToken(ctx, p.ID, "new"); err != nil {
 		t.Errorf("new token: %v", err)
+	}
+}
+
+func TestUpdatesNeedTheCurrentVersion(t *testing.T) {
+	s := openStore(t)
+	p := create(t, s, newPoll())
+	seen := p.Version()
+	must(t, s.UpdateDetails(t.Context(), p.ID, seen, p.Title, []time.Time{slotA, slotB, slotC}))
+	before := load(t, s, p.ID)
+	wantErr(t, "details", s.UpdateDetails(t.Context(), p.ID, seen, "x", []time.Time{slotA}), ErrChanged)
+	wantErr(t, "valset", s.UpdateValset(t.Context(), p.ID, seen, "", "", p.Validators[:1]), ErrChanged)
+	if diff := cmp.Diff(before, load(t, s, p.ID)); diff != "" {
+		t.Errorf("a refused update changed the poll (-before +after):\n%s", diff)
+	}
+	must(t, s.SaveAnswer(t.Context(), p.ID, "hash", AnswerInput{Name: "Ada", ValidatorID: p.Validators[0].ID}))
+	if load(t, s, p.ID).Version() != before.Version() {
+		t.Error("an answer changed the version")
+	}
+}
+
+func TestUpdateValsetCustomRetyped(t *testing.T) {
+	s := openStore(t)
+	n := newPoll()
+	n.Validators = []poll.Validator{{Moniker: "alpha", Power: 60}, {Moniker: "beta", Power: 40}}
+	p := create(t, s, n)
+	alpha, beta := validator(t, p, "alpha"), validator(t, p, "beta")
+	// beta was removed and typed again; alpha was renamed and another alpha added.
+	must(t, s.UpdateValset(t.Context(), p.ID, p.Version(), "", "", []poll.Validator{
+		{Moniker: "Beta", Power: 41}, {ID: alpha.ID, Moniker: "omega", Power: 60}, {Moniker: "alpha", Power: 1},
+	}))
+	got := load(t, s, p.ID)
+	if v := validator(t, got, "Beta"); v.ID != beta.ID {
+		t.Errorf("retyped validator has ID %d, want %d", v.ID, beta.ID)
+	}
+	if v := validator(t, got, "alpha"); v.ID == alpha.ID || len(got.Validators) != 3 {
+		t.Errorf("validators = %+v, want a new alpha beside omega", got.Validators)
 	}
 }

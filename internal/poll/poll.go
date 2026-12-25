@@ -1,7 +1,12 @@
 // Package poll holds the domain of an upgrade slot poll and counts voting power.
 package poll
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"time"
+)
 
 // Limits on what a poll holds.
 const (
@@ -65,4 +70,21 @@ type Poll struct {
 	Validators          []Validator // active or not
 	Slots               []Slot      // by time
 	Answers             []Answer
+}
+
+// Version identifies the title, slots and current valset of the poll. An admin
+// page carries the version it shows, so that saving it cannot undo a change
+// made since.
+func (p Poll) Version() string {
+	hash := sha256.New()
+	_, _ = fmt.Fprintf(hash, "%q\n", p.Title)
+	for _, s := range p.Slots {
+		_, _ = fmt.Fprintf(hash, "slot %d %d\n", s.ID, s.At.Unix())
+	}
+	for _, v := range p.Validators {
+		if v.Active {
+			_, _ = fmt.Fprintf(hash, "validator %d %q %q %d\n", v.ID, v.Address, v.Moniker, v.Power)
+		}
+	}
+	return hex.EncodeToString(hash.Sum(nil))
 }

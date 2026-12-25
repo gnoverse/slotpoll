@@ -20,7 +20,7 @@
 <section class="part">
 <h2>Valset</h2>
 <p class="soft">{{.Network}}, {{.Valset}} Last updated {{.ValsetAt}}.</p>
-{{if eq .Network "Custom"}}<form method="post" action="{{$path}}/valset" autocomplete="off">{{template "custom-valset" .Rows}}<button class="btn main after">Update valset</button></form>
+{{if eq .Network "Custom"}}<form method="post" action="{{$path}}/valset" autocomplete="off" data-guard><input type="hidden" name="seen" value="{{.Version}}">{{template "custom-valset" .Rows}}<button class="btn main after">Update valset</button></form>
 {{else if .Diff}}<div class="diff">
 <h3>{{.Network}} has changed since the last update</h3>
 <div class="wide"><table><tbody>{{range .Diff.Lines}}<tr><td>{{.Label}}</td><td>{{.Text}}</td></tr>{{end}}</tbody></table></div>

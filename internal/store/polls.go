@@ -125,9 +125,13 @@ func slotsOf(ctx context.Context, tx *sql.Tx, pollID string) ([]poll.Slot, error
 }
 
 // UpdateDetails changes the title and the slots. A slot kept at the same
-// instant keeps its answers.
-func (s *Store) UpdateDetails(ctx context.Context, id, title string, slots []time.Time) error {
+// instant keeps its answers. It returns ErrChanged unless seen is the poll's
+// version.
+func (s *Store) UpdateDetails(ctx context.Context, id, seen, title string, slots []time.Time) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := checkVersion(ctx, tx, id, seen); err != nil {
+			return err
+		}
 		if err := execOne(ctx, tx, "UPDATE polls SET title = ? WHERE id = ?", title, id); err != nil {
 			return err
 		}
@@ -180,12 +184,16 @@ func (s *Store) DeletePoll(ctx context.Context, id string) error {
 }
 
 // UpdateValset makes vals the poll's valset. Validators that left stay
-// inactive, and one that returns gets its answers back.
-func (s *Store) UpdateValset(ctx context.Context, id, chain, height string, vals []poll.Validator) error {
+// inactive, and one that returns gets its answers back. It returns ErrChanged
+// unless seen is the poll's version.
+func (s *Store) UpdateValset(ctx context.Context, id, seen, chain, height string, vals []poll.Validator) error {
 	if err := checkLimits(vals); err != nil {
 		return err
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := checkVersion(ctx, tx, id, seen); err != nil {
+			return err
+		}
 		if err := execOne(ctx, tx, "UPDATE polls SET chain = ?, height = ?, valset_at = ? WHERE id = ?", chain, height, time.Now().Unix(), id); err != nil {
 			return err
 		}
@@ -196,8 +204,12 @@ func (s *Store) UpdateValset(ctx context.Context, id, chain, height string, vals
 		if _, err := tx.ExecContext(ctx, "UPDATE validators SET active = 0 WHERE poll_id = ?", id); err != nil {
 			return err
 		}
+		claimed := map[int64]bool{}
 		for _, v := range vals {
-			storedID, err := matchValidator(known, v)
+			claimed[v.ID] = true
+		}
+		for _, v := range vals {
+			storedID, err := matchValidator(known, claimed, v)
 			if err != nil {
 				return err
 			}
@@ -216,8 +228,9 @@ func (s *Store) UpdateValset(ctx context.Context, id, chain, height string, vals
 
 // matchValidator returns the ID of the known validator that v updates, or 0
 // for a new one. A validator with an address is matched by it. A custom one is
-// matched by ID or, when it was removed and typed again, by moniker.
-func matchValidator(known []poll.Validator, v poll.Validator) (int64, error) {
+// matched by ID or, when it was removed and typed again, by moniker, unless
+// another row claims that ID.
+func matchValidator(known []poll.Validator, claimed map[int64]bool, v poll.Validator) (int64, error) {
 	i := slices.IndexFunc(known, func(k poll.Validator) bool {
 		switch {
 		case v.ID != 0:
@@ -225,7 +238,7 @@ func matchValidator(known []poll.Validator, v poll.Validator) (int64, error) {
 		case v.Address != "":
 			return k.Address == v.Address
 		default:
-			return !k.Active && strings.EqualFold(k.Moniker, v.Moniker)
+			return !claimed[k.ID] && strings.EqualFold(k.Moniker, v.Moniker)
 		}
 	})
 	if i >= 0 {
@@ -235,6 +248,23 @@ func matchValidator(known []poll.Validator, v poll.Validator) (int64, error) {
 		return 0, ErrNotInValset
 	}
 	return 0, nil
+}
+
+func checkVersion(ctx context.Context, tx *sql.Tx, id, seen string) error {
+	polls, err := collect(ctx, tx, scanPoll, "SELECT "+pollColumns+" FROM polls WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+	if len(polls) == 0 {
+		return ErrNotFound
+	}
+	if err := loadParts(ctx, tx, &polls[0]); err != nil {
+		return err
+	}
+	if polls[0].Version() != seen {
+		return ErrChanged
+	}
+	return nil
 }
 
 func insertValidator(ctx context.Context, tx *sql.Tx, pollID string, v poll.Validator) error {
